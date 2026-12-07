@@ -10,10 +10,15 @@
  *
  * Measures its own container width and passes w/h URL params to the
  * iframe so the providing app can render responsively.
+ *
+ * Each card takes messages only from its own frame (two cards of one app
+ * share an origin) and from the providing app's origin. The frames may not
+ * navigate the top window: a card asks with { type: "youeye:open", url },
+ * and the page opens url only when it is on the providing app's origin.
  */
 
 import { useTranslations as useInterfaceTranslations } from "next-intl";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef } from "react";
 import type { SearchResult } from "@/lib/search";
 
 export interface LinkHandlerCard {
@@ -36,6 +41,42 @@ export interface MatchedCard {
   card: LinkHandlerCard;
   matchedUrl: string;
   resultIndex: number;
+}
+
+/** What the page does with a message from a card's frame. */
+export type InfoCardMessage =
+  | { kind: "ready" }
+  | { kind: "resize"; height: number }
+  | { kind: "open"; url: string };
+
+/**
+ * Reads a message from a card's frame: only from that frame's own window
+ * and, when the providing app's origin is known, from that origin;
+ * youeye:open only for a URL on that origin. Anything else is null (ignored).
+ */
+export function readInfoCardMessage(
+  event: { data: unknown; origin: string; source: unknown },
+  frame: unknown,
+  expectedOrigin: string,
+): InfoCardMessage | null {
+  if (!frame || event.source !== frame) return null;
+  if (expectedOrigin && event.origin !== expectedOrigin) return null;
+  const data = event.data as { type?: unknown; height?: unknown; url?: unknown } | null | undefined;
+  if (data?.type === "youeye:ready") return { kind: "ready" };
+  if (data?.type === "youeye:resize" && typeof data.height === "number" && data.height > 0) {
+    return { kind: "resize", height: data.height };
+  }
+  if (data?.type === "youeye:open" && expectedOrigin && typeof data.url === "string") {
+    try {
+      const url = new URL(data.url);
+      if ((url.protocol === "https:" || url.protocol === "http:") && url.origin === expectedOrigin) {
+        return { kind: "open", url: url.toString() };
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 interface InfoCardContainerProps {
@@ -127,17 +168,16 @@ function InfoCardIframe({
       } catch {
         expected = "";
       }
-      if (expected && e.origin !== expected) return;
+      const message = readInfoCardMessage(e, iframeRef.current?.contentWindow, expected);
+      if (!message) return;
 
-      if (e.data?.type === "youeye:ready") {
-        setReady(true);
+      if (message.kind === "open") {
+        window.location.assign(message.url);
         return;
       }
 
-      if (e.data?.type === "youeye:resize" && typeof e.data.height === "number" && e.data.height > 0) {
-        setReady(true);
-        setIframeHeight(e.data.height);
-      }
+      setReady(true);
+      if (message.kind === "resize") setIframeHeight(message.height);
     }
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
@@ -197,7 +237,7 @@ function InfoCardIframe({
         className={`w-full rounded-xl border border-border bg-card transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0 h-0 overflow-hidden"}`}
         style={ready ? { ...iframeStyle, overflow: "hidden" } : undefined}
         scrolling="no"
-        sandbox="allow-scripts allow-same-origin allow-popups allow-top-navigation"
+        sandbox="allow-scripts allow-same-origin allow-popups"
         loading="lazy"
         title={translateInterface("m61dfd1eadd48", { app: match.provider.app_name })}
       />

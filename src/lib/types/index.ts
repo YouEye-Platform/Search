@@ -131,7 +131,7 @@ export interface HeaderConfig {
   };
   navigation?: {
     apps?: DrawerApp[];
-    /** The requesting app's own branding (Plan 4 Phase 0) — restores the logo. */
+    /** The requesting app's own branding — restores the logo. */
     self?: SelfBranding | null;
   };
   drawer_prefs?: DrawerPrefs;
@@ -155,7 +155,7 @@ export interface DrawerPrefs {
   maxHeight: number;
 }
 
-/** A native app's own branding block, delivered via `navigation.self` (Plan 4 Phase 0). */
+/** A native app's own branding block, delivered via `navigation.self`. */
 export interface SelfBranding {
   id: string;
   name: string;
