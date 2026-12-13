@@ -93,7 +93,6 @@ export default async function RootLayout({
               appName="Search"
               appIcon={<Search className="h-5 w-5" />}
               navItems={[]}
-              appMenuItems={[]}
             >
               <HeaderSearchBar />
             </AppHeader>
