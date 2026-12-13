@@ -30,6 +30,8 @@ export async function GET(request: Request) {
     return NextResponse.json(data);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Search engine unreachable";
+    // Log the failure without the query, which stays private to the user
+    console.error(`[search] Search engine request failed: ${msg}`);
     return NextResponse.json({ error: msg }, { status: 502 });
   }
 }
