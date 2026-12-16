@@ -31,7 +31,7 @@ test("server search tabs translate across all supported languages and preserve c
     ["en", "Images", "News"], ["ru", "Изображения", "Новости"], ["es", "Imágenes", "Noticias"],
     ["de", "Bilder", "Nachrichten"], ["fr", "Images", "Actualités"],
   ]) {
-    const page = load("app/search/page.tsx", locale);
+    const page = load("app/(app)/search/page.tsx", locale);
     const html = renderToStaticMarkup(await page.default({ searchParams: Promise.resolve({ q: "Paris", category: "images" }) }));
     assert.ok(html.includes(images), locale);
     assert.ok(html.includes(news), locale);
